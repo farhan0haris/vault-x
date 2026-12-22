@@ -2,9 +2,10 @@ name: Dependency remediation candidate
 on:
   push:
     branches: ['security/encrypted-vault']
+    paths-ignore: ['package.json', 'package-lock.json']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   patch:
     runs-on: ubuntu-24.04
@@ -37,3 +38,12 @@ jobs:
       - run: npx tsc --noEmit
       - name: Require clean dependency audit
         run: npm audit --audit-level=moderate
+      - name: Commit validated dependency patch to development branch
+        if: github.ref == 'refs/heads/security/encrypted-vault'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'security: apply audited dependency upgrades'
+          git push origin HEAD:refs/heads/security/encrypted-vault
