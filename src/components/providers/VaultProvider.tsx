@@ -2,6 +2,7 @@
 import {createContext,useContext,useEffect,useState,useCallback,useRef,type ReactNode} from "react";
 import {doc,getDoc,runTransaction} from "firebase/firestore";
 import {db} from "@/lib/firebase";
+import {ObsidianDial} from "@/components/vault/ObsidianDial";
 import {useAuth} from "./AuthProvider";
 import {deriveKey,newSalt,seal,open,type Envelope} from "@/lib/vault-crypto";
 const Context=createContext<{key:CryptoKey;lock:()=>void}|null>(null);
@@ -53,13 +54,13 @@ export function VaultProvider({children}:{children:ReactNode}){
   finally{setBusy(false);setPassword("");setConfirm("");}
  }
  if(!user)return null;
- if(key)return <Context.Provider value={{key,lock}}><div className="fixed bottom-4 right-4 z-40"><button className="rounded-full border border-border bg-background px-4 py-2 text-sm shadow-lg" onClick={lock}>Lock vault</button></div>{children}</Context.Provider>;
- return <div className="flex min-h-screen items-center justify-center bg-background p-6"><form onSubmit={unlock} className="w-full max-w-md space-y-5 rounded-2xl border border-border bg-card p-8">
- <h1 className="text-2xl font-bold">{loadedUid!==uid?"Loading vault":config?"Unlock VaultX":"Create master password"}</h1>
+ if(key)return <Context.Provider value={{key,lock}}>{children}</Context.Provider>;
+ return <div className="obs-lockscreen"><div className="obs-split"><ObsidianDial/><form onSubmit={unlock} className="space-y-6"><p className="eyebrow">Access chamber / Obsidian</p><div className="hidden"></div>
+ <h1 className="obs-title">{loadedUid!==uid?"Loading vault":config?"Unlock VaultX":"Create master password"}</h1>
  <p className="text-sm text-muted-foreground">Your master password is separate from Google sign-in. It cannot be recovered. Use test credentials only until security verification is complete.</p>
  <label className="block text-sm">Master password<input className="mt-2 w-full rounded border border-border bg-background p-3" type="password" autoComplete={config?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)} required maxLength={1024}/></label>
  {!config&&<label className="block text-sm">Confirm master password<input className="mt-2 w-full rounded border border-border bg-background p-3" type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} required maxLength={1024}/></label>}
  {error&&<p role="alert" className="text-sm text-red-500">{error}</p>}
  <button className="w-full rounded bg-primary p-3 text-primary-foreground" disabled={busy||loadedUid!==uid}>{busy?"Working…":config?"Unlock":"Create vault"}</button>
- </form></div>;
+ </form></div></div>;
 }

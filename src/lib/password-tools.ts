@@ -1,0 +1,4 @@
+const groups=["abcdefghijklmnopqrstuvwxyz","ABCDEFGHIJKLMNOPQRSTUVWXYZ","0123456789","!@#$%^&*_-+=?"];
+function randomIndex(n:number){const limit=256-256%n;const b=new Uint8Array(1);do{crypto.getRandomValues(b);}while(b[0]>=limit);return b[0]%n;}
+export function generatePassword(length:number,symbols=true){if(!Number.isInteger(length)||length<12||length>64)throw new Error("Invalid length");const alphabet=groups.slice(0,symbols?4:3).join("");return Array.from({length},()=>alphabet[randomIndex(alphabet.length)]).join("");}
+export function assessPasswords(items:{id:string;type:string;password?:string;isTrash:boolean}[]){const logins=items.filter(i=>i.type==="login"&&!i.isTrash);const counts=new Map<string,number>();for(const i of logins)if(i.password)counts.set(i.password,(counts.get(i.password)||0)+1);return logins.map(i=>({id:i.id,short:(i.password?.length||0)<14,reused:!!i.password&&(counts.get(i.password)||0)>1}));}

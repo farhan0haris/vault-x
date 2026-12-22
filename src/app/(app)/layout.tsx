@@ -13,7 +13,7 @@ export default function AppLayout({
   const [sidebarOpen, setSidebarOpen] = React.useState(false)
 
   return (
-    <VaultProvider><div className="flex h-screen w-full overflow-hidden bg-background">
+    <VaultProvider><div className="obs-shell">
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <div 
@@ -28,13 +28,13 @@ export default function AppLayout({
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <Sidebar />
+        <Sidebar onNavigate={()=>setSidebarOpen(false)} />
       </div>
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopNav onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto bg-background p-6 lg:p-8">
+        <main className="obs-main">
           {children}
         </main>
       </div>

@@ -1,0 +1,1 @@
+export function ObsidianDial(){return <div className="obs-vault" aria-hidden="true"><div className="obs-dial"><div className="obs-inner"><div className="obs-wheel"><div className="obs-hub"/></div></div></div></div>}
