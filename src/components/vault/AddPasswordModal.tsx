@@ -3,7 +3,9 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Lock, CreditCard, FileText, Loader2 } from "lucide-react";
-import { collection, addDoc } from "firebase/firestore";
+import { collection, doc, setDoc } from "firebase/firestore";
+import { useVault } from "@/components/providers/VaultProvider";
+import {seal,recordContext} from "@/lib/vault-crypto";
 import { db } from "@/lib/firebase";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -47,6 +49,7 @@ export function AddPasswordModal({ isOpen, onClose, onSuccess }: AddPasswordModa
   }, []);
 
   const { user } = useAuth();
+  const {key}=useVault();
 
   const [type, setType] = useState<"login" | "card" | "note">("login");
   const [title, setTitle] = useState("");
@@ -59,20 +62,18 @@ export function AddPasswordModal({ isOpen, onClose, onSuccess }: AddPasswordModa
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!title || !user) return;
+    if (!title.trim() || !user || loading) return;
 
     setLoading(true);
     try {
       const basePayload = {
         userId: user.uid,
-        type,
-        title,
         isFavorite: false,
         isTrash: false,
         createdAt: Date.now(),
       };
 
-      let specificData: any = {};
+      let specificData: Record<string,string> = {};
       if (type === "login") {
         specificData = { username, password };
       } else if (type === "card") {
@@ -82,21 +83,21 @@ export function AddPasswordModal({ isOpen, onClose, onSuccess }: AddPasswordModa
       }
 
       // Validate strict schema
-      const validationResult = vaultItemSchema.safeParse({ type, title, ...specificData });
+      const validationResult = vaultItemSchema.safeParse({ type, title: title.trim(), ...specificData });
       
       if (!validationResult.success) {
-        toast.error((validationResult.error as any).errors[0].message);
+        toast.error(validationResult.error.issues[0]?.message ?? "Invalid item");
         setLoading(false);
         return;
       }
 
-      const finalPayload = { ...basePayload, ...validationResult.data };
-
-      await addDoc(collection(db, "vaultItems"), finalPayload);
+      const ref=doc(collection(db,"vaultItems"));
+      const envelope=await seal(key,validationResult.data,recordContext(user.uid,ref.id));
+      await setDoc(ref,{...basePayload,envelope});
       
       if (onSuccess) onSuccess();
       
-      toast.success("Item securely added to vault");
+      toast.success("Encrypted item added to vault");
       
       // Reset form
       setTitle("");
@@ -107,7 +108,7 @@ export function AddPasswordModal({ isOpen, onClose, onSuccess }: AddPasswordModa
       setCardExp("");
       onClose();
     } catch (error) {
-      console.error("Error adding document: ", error);
+      void error;
       toast.error("An error occurred while saving the item securely.");
     } finally {
       setLoading(false);
@@ -190,7 +191,7 @@ export function AddPasswordModal({ isOpen, onClose, onSuccess }: AddPasswordModa
                     <div className="space-y-2">
                       <label className="text-xs font-bold tracking-widest text-muted-foreground uppercase">Password</label>
                       <Input 
-                        type="text" 
+                        type="password" 
                         placeholder="••••••••" 
                         value={password} 
                         onChange={(e) => setPassword(e.target.value)} 

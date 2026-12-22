@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Sidebar } from "@/components/layout/sidebar"
+import { VaultProvider } from "@/components/providers/VaultProvider"
 import { TopNav } from "@/components/layout/top-nav"
 
 export default function AppLayout({
@@ -12,7 +13,7 @@ export default function AppLayout({
   const [sidebarOpen, setSidebarOpen] = React.useState(false)
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background">
+    <VaultProvider><div className="flex h-screen w-full overflow-hidden bg-background">
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <div 
@@ -37,6 +38,6 @@ export default function AppLayout({
           {children}
         </main>
       </div>
-    </div>
+    </div></VaultProvider>
   )
 }

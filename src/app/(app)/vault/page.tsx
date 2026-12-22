@@ -21,23 +21,10 @@ import {
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { collection, onSnapshot, query, where, doc, updateDoc, deleteDoc } from "firebase/firestore"
+import { useVault } from "@/components/providers/VaultProvider"
+import { readVaultItem, type VaultItem } from "@/lib/vault-records"
 import { db } from "@/lib/firebase"
 
-interface VaultItem {
-  id: string
-  userId?: string
-  type: "login" | "card" | "note"
-  title: string
-  username?: string
-  password?: string
-  cardholder?: string
-  cardNumber?: string
-  exp?: string
-  content?: string
-  isFavorite: boolean
-  isTrash: boolean
-  createdAt: number
-}
 
 export default function VaultPage() {
   return (
@@ -55,9 +42,11 @@ function VaultPageContent() {
   const searchParams = useSearchParams()
   const filter = searchParams.get("filter") || "all" // all, favorites, recent, trash
   const { user } = useAuth()
+  const {key}=useVault()
 
   const [items, setItems] = useState<VaultItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [unreadable,setUnreadable]=useState(0)
   const [activeTab, setActiveTab] = useState("All")
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "")
 
@@ -72,15 +61,20 @@ function VaultPageContent() {
     if (!user) return;
     
     const q = query(collection(db, "vaultItems"), where("userId", "==", user.uid))
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const itemsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as VaultItem))
+    let active=true,revision=0;
+    const unsubscribe = onSnapshot(q, async (snapshot) => {
+      const current=++revision;
+      const results=await Promise.allSettled(snapshot.docs.map(d=>readVaultItem(key,user.uid,d.id,d.data())));
+      if(!active||revision!==current)return;
+      const itemsData=results.flatMap(r=>r.status==="fulfilled"?[r.value]:[]);
+      setUnreadable(results.length-itemsData.length);
       itemsData.sort((a, b) => b.createdAt - a.createdAt)
       setItems(itemsData)
       setLoading(false)
-    })
+    },()=>{if(active){setLoading(false);setUnreadable(-1);}})
 
-    return () => unsubscribe()
-  }, [user])
+    return () => {active=false;unsubscribe()}
+  }, [user,key])
 
   const toggleFavorite = async (id: string, current: boolean) => {
     await updateDoc(doc(db, "vaultItems", id), { isFavorite: !current })
@@ -91,13 +85,13 @@ function VaultPageContent() {
   }
 
   const deleteItemPermanently = async (id: string) => {
+    if(!confirm("Permanently delete this record?"))return;
     await deleteDoc(doc(db, "vaultItems", id))
   }
 
-  const copyToClipboard = (text?: string, label?: string) => {
+  const copyToClipboard = async (text?: string, label?: string) => {
     if (text) {
-      navigator.clipboard.writeText(text)
-      toast.success(`${label || 'Item'} copied to clipboard`)
+      try{await navigator.clipboard.writeText(text);toast.success(`${label || "Item"} copied to clipboard`)}catch{toast.error("Clipboard access failed")}
     }
   }
 
@@ -135,6 +129,7 @@ function VaultPageContent() {
 
   return (
     <div className="flex flex-col space-y-8 animate-in fade-in duration-500">
+      {unreadable!==0&&<p role="alert" className="rounded border border-amber-500 p-3 text-sm">{unreadable<0?"Unable to load vault records.":`${unreadable} legacy or unreadable record(s) hidden. They have not been deleted.`}</p>}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-heading text-4xl font-bold tracking-tight capitalize">
@@ -273,7 +268,7 @@ function VaultPageContent() {
                         <div className="space-y-1">
                           <p className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">Number</p>
                           <div className="flex items-center justify-between rounded-lg bg-background border border-border/50 px-3 py-2">
-                            <span className="font-mono text-sm tracking-widest">{item.cardNumber || '-'}</span>
+                            <span className="font-mono text-sm tracking-widest">{item.cardNumber ? "•••• "+item.cardNumber.slice(-4) : "-"}</span>
                             <Copy className="h-4 w-4 text-muted-foreground cursor-pointer hover:text-foreground" onClick={() => copyToClipboard(item.cardNumber, "Card Number")} />
                           </div>
                         </div>
@@ -297,7 +292,7 @@ function VaultPageContent() {
                     {item.type === "login" && (
                       <>
                         <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                        <span className="font-medium text-emerald-500">Strong</span>
+                        <span className="font-medium text-muted-foreground">Not assessed</span>
                       </>
                     )}
                     {item.type === "card" && (

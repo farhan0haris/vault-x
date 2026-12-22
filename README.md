@@ -8,9 +8,13 @@
   </p>
 </div>
 
+## Security notice
+
+**Use dummy credentials only.** Encryption and rules changes are under development. Existing plaintext records are not migrated automatically. See [security notes](docs/SECURITY.md).
+
 ## 🛡️ About VaultX
 
-VaultX is a highly polished, production-ready password management interface designed with a premium, hacker-inspired aesthetic. It features seamless Google Authentication, real-time cloud sync, buttery-smooth micro-interactions, responsive layouts, and a zero-knowledge security vibe.
+VaultX is an experimental password management interface designed with a premium, hacker-inspired aesthetic. It features seamless Google Authentication, real-time cloud sync, buttery-smooth micro-interactions, responsive layouts, and an evolving client-side security architecture.
 
 ### 🌟 Key Features
 - **Firebase Authentication & Firestore:** Fully integrated Google Sign-In with real-time cloud data storage for user vaults.
