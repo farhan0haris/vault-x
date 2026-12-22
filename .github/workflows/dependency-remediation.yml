@@ -1,0 +1,35 @@
+name: Dependency remediation candidate
+on:
+  push:
+    branches: ['security/encrypted-vault']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate compatible dependency fixes
+        run: |
+          npm audit --package-lock-only --json > audit-before.json || true
+          npm audit fix --package-lock-only --ignore-scripts --json > fix-report.json || true
+          npm audit --package-lock-only --json > audit-after.json || true
+          node -e 'for(const file of ["audit-before.json","audit-after.json"]){const a=require("./"+file);console.log(file,JSON.stringify(a.metadata||a.error));for(const [name,v] of Object.entries(a.vulnerabilities||{}))console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,range:x.range})}))}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-remediation
+          path: |
+            package.json
+            package-lock.json
+            audit-before.json
+            audit-after.json
+            fix-report.json
+      - run: npm ci
+      - run: npx tsc -p tsconfig.test.json
+      - run: node --test tests/crypto.test.cjs
+      - run: npx tsc --noEmit
