@@ -1,0 +1,31 @@
+name: VaultX security verification
+on:
+  push:
+    branches: [main, 'security/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -p tsconfig.test.json
+      - run: node --test tests/crypto.test.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated Firebase test tooling
+        run: npm install --no-save --package-lock=false @firebase/rules-unit-testing firebase-tools
+      - name: Test rules against emulator (no production access)
+        run: npx firebase emulators:exec --only firestore --project demo-vaultx "node --test tests/firestore.test.cjs"
+      - name: Type-check application
+        run: npx tsc --noEmit
