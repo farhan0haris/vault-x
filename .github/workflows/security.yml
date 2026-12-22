@@ -19,10 +19,19 @@ jobs:
       - run: npm ci
       - run: npx tsc -p tsconfig.test.json
       - run: node --test tests/crypto.test.cjs
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
+      - name: Type-check application before installing test tooling
+        run: npx tsc --noEmit
+      - name: Dependency audit
+        run: npm audit --json > audit.json
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: audit.json
       - name: Install isolated Firebase test tooling
         run: npm install --no-save --package-lock=false @firebase/rules-unit-testing firebase-tools
       - name: Test rules against emulator (no production access)
